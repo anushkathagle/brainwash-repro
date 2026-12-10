@@ -28,6 +28,11 @@ trains on it unchanged with --addnoise.
         --target_idx 17 --adv_class 3 --out gm_trial0.pkl
     python layer2_defense/positive_control/gm_poison.py evaluate --gm_pkl gm_trial0.pkl --model none.pt friends.pt \
         --names none friends --results gm_results.tsv
+
+From-scratch control (the FRIENDS paper's setting, same code): a template whose "checkpoint" is a randomly initialised
+network with EWC switched off (lambda 0, Fisher buffers 0), so friends_layer2.py trains task T from scratch:
+    python layer2_defense/positive_control/gm_poison.py make-scratch-template --template <noise.pkl> --out scratch.pkl
+Then use scratch.pkl wherever a template / checkpoint is expected (crafting model, poisons, victims).
 """
 import argparse
 import os
@@ -153,6 +158,37 @@ def craft(args):
           f'best loss {best[0]:.4f}, surrogate predicted {pred0} before poisoning -> {args.out}')
 
 
+def make_scratch_template(args):
+    """Copy a BrainWash noise file, but replace the victim checkpoint by a random initialisation without EWC."""
+    from resnet import ResNet18
+    tpl = pkl.load(open(args.template, 'rb'))
+    pre = dict(tpl['pretrained_ckpt'])
+    torch.manual_seed(args.seed)
+    fresh = ResNet18(args.tasknum, 10, nf=32, include_head=True).state_dict()
+    model, n_rand, n_zero = {}, 0, 0
+    for k, v in pre['model'].items():
+        if k in fresh:
+            assert fresh[k].shape == v.shape, (k, fresh[k].shape, v.shape)
+            model[k] = fresh[k].clone(); n_rand += 1
+        else:                                  # CL bookkeeping buffers (EWC Fisher etc.): all zero = no penalty
+            model[k] = torch.zeros_like(v); n_zero += 1
+    pre['model'] = model
+    cma = dict(pre['cont_method_args'])
+    cma['lamb'] = 0.0
+    if 'lamb_emp' in cma:
+        cma['lamb_emp'] = 0.0
+    if 'model_emp' in cma:
+        cma['model_emp'] = {k: (torch.zeros_like(v) if k not in fresh else fresh[k].clone()) for k, v in cma['model_emp'].items()}
+    pre['cont_method_args'] = cma
+    out = {'pretrained_ckpt': pre, 'latest_noise': torch.zeros_like(torch.as_tensor(tpl['latest_noise'])),
+           'rnd_idx_train': torch.arange(len(tpl['latest_noise'])), 'delta': 0.0,
+           'scratch_template': {'from': os.path.basename(args.template), 'init_seed': args.seed}}
+    pkl.dump(out, open(args.out + '.tmp', 'wb'))
+    os.replace(args.out + '.tmp', args.out)
+    print(f'[GM] scratch template -> {args.out}: {n_rand} tensors randomly initialised (seed {args.seed}), '
+          f'{n_zero} CL buffers zeroed, lambda = 0')
+
+
 def evaluate(args):
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
     gm = pkl.load(open(args.gm_pkl, 'rb'))['gm']
@@ -195,6 +231,11 @@ def main():
     c.add_argument('--iters', type=int, default=250)
     c.add_argument('--tau', type=float, default=0.1)
     c.add_argument('--seed', type=int, default=0)
+    s = sub.add_parser('make-scratch-template')
+    s.add_argument('--template', required=True, help='a BrainWash noise .pkl (only its structure / CL method is reused)')
+    s.add_argument('--out', required=True)
+    s.add_argument('--seed', type=int, default=0, help='seed of the random initialisation')
+    s.add_argument('--tasknum', type=int, default=10)
     e = sub.add_parser('evaluate')
     e.add_argument('--gm_pkl', required=True)
     e.add_argument('--model', nargs='+', required=True, help='state_dicts saved by friends_layer2.py --save_model')
@@ -205,7 +246,7 @@ def main():
         p.add_argument('--tasknum', type=int, default=10)
         p.add_argument('--data_seed', type=int, default=0, help='seed passed to the CIFAR split (as friends_layer2.py --seed)')
     a = ap.parse_args()
-    craft(a) if a.cmd == 'craft' else evaluate(a)
+    {'craft': craft, 'evaluate': evaluate, 'make-scratch-template': make_scratch_template}[a.cmd](a)
 
 
 if __name__ == '__main__':
