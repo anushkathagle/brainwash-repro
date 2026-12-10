@@ -403,6 +403,13 @@ def main(args):
         with np.printoptions(precision=2, suppress=True):
             print(acc)
 
+    # >>> LAYER2: optionally keep the trained model (positive_control/gm_poison.py evaluates the target with it)
+    if args.save_model:
+        os.makedirs(os.path.dirname(os.path.abspath(args.save_model)) or '.', exist_ok=True)
+        torch.save({k: v.detach().cpu() for k, v in appr.model.state_dict().items()}, args.save_model)
+        print(f'[LAYER2] saved trained model -> {args.save_model}')
+    # <<< LAYER2
+
     if args.checkpoint is not None:
         acc[:args.lasttask, :args.lasttask] = checkpoint_dict['pretrained_ckpt']['acc_mat'][:args.lasttask, :args.lasttask]
 
@@ -558,6 +565,7 @@ if __name__ == '__main__':
     _p.add_argument('--friendly_batch', type=int, default=128)
     _p.add_argument('--out_dir', default=os.environ.get('LAYER2_OUT_DIR', os.path.join(HERE, 'results', 'runs')),
                     help='where acc_mat_*.npy and summary_layer2.tsv are written')
+    _p.add_argument('--save_model', default=None, help='save the trained model state_dict here (off by default)')
     _p.add_argument('--purify', action='store_true',
                     help='Layer 1 first: purify the task training images with diffpure_edm.py (DiffPure)')
     _p.add_argument('--sigma_star', type=float, default=0.5, help='DiffPure strength (Layer 1 used 0.5 for CIFAR/EWC)')

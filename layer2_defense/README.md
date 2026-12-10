@@ -12,6 +12,7 @@ Layer-2 lives in this folder.
 | `validate_friends.py` | checks V1, V2, V4, V5, V6, V7 |
 | `colab_helpers.py` | the run loop and result tables shared by the notebooks |
 | `friends_p1.py`, `friends_layer2_p1.py` | **P1 (experimental, not the paper's method):** eta keeps head T's prediction but disturbs the shared features (`--p1_beta`). Separate copies, so the FRIENDS code above is unchanged; archive them if P1 is dropped |
+| `positive_control/gm_poison.py` | positive control: Witches' Brew gradient matching (Geiping et al. 2021) on the last task, crafted as a BrainWash-style noise file; `craft` and `evaluate` |
 | `notebooks/` | the Colab notebooks (below) |
 
 ## Notebooks
@@ -27,6 +28,7 @@ commit when re-run, so a change pushed here is picked up by re-running the "Code
 | `3_option_b_warmup2.ipynb` | option (b): the paper's Algorithm 2 (warm-up 2, eta preserves head T); eta-optimizer settings; BatchNorm control |
 | `4_option_c_warmup0.ipynb` | option (c): eta from the checkpoint (warm-up 0) |
 | `5_option_p1.ipynb` | P1: beta sweep at warm-up 2 and 0, clean cost, and a check that head T's prediction was kept |
+| `6_positive_control_gm.ipynb` | positive control: does FRIENDS (paper defaults) stop gradient-matching poisoning in this pipeline? Success rate of the targeted attack without defense vs with FRIENDS |
 
 Results: one Drive folder per attack strength, `layer2_runs/layer2_defense_eps<EPS>`, shared by notebooks 2-4
 (`A_clean` / `B_poison` run once; an arm with a finished log is skipped, so a disconnected Colab is simply re-run).
@@ -44,6 +46,7 @@ Results: one Drive folder per attack strength, `layer2_runs/layer2_defense_eps<E
 | `--friendly_lambda`, `--friendly_lr`, `--friendly_momentum`, `--friendly_epochs` | the eta optimizer (official 1 / 100 / 0.9 / 30) |
 | `--random_after_warmup`, `--head_warmup_epochs`, `--bn_mode eval / nostats`, `--log_old_acc` | schedule, BatchNorm and logging options |
 | `--purify --sigma_star 0.5 --purify_ckpt ...` | Layer 1 (DiffPure, `diffpure_edm.py` in the repo root) before Layer 2 |
+| `--save_model PATH` | save the trained model's state_dict (used by the positive control; off by default) |
 
 The method name in `summary_layer2.tsv` records every non-default setting (e.g.
 `ours_friends-both_z32_mu32_w2_lr10_mom0`), so different settings never overwrite each other.
