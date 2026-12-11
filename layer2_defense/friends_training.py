@@ -275,7 +275,13 @@ class AFEC(afec_ewc.Appr):
                 afec_ewc.utils.freeze_model(self.model_emp_tmp)
 
                 # Fisher ops
-                self.fisher_emp, _ = afec_ewc.utils.fisher_matrix_diag_emp(t, xtrain, ytrain, self.model_emp, self.criterion)
+                # >>> LAYER2: estimate the empty net's Fisher on the distribution it was just trained on: xtrain (with eta
+                # after the warm-up) plus one fresh draw of its random noise r. fisher_emp enters this epoch's update of the
+                # main model (criterion_fg), so it must not come from noise-free inputs while the net trained on noisy ones.
+                # No-op without FRIENDS or before r starts (random_noise_emp returns the images unchanged).
+                x_fisher = self.random_noise_emp(xtrain)
+                # <<< LAYER2
+                self.fisher_emp, _ = afec_ewc.utils.fisher_matrix_diag_emp(t, x_fisher, ytrain, self.model_emp, self.criterion)
 
             self.train_epoch(t, xtrain, ytrain, e)
 
