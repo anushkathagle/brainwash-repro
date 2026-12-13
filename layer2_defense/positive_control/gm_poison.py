@@ -64,13 +64,24 @@ def load_task(task, tasknum=10, seed=0):
     return d['train']['x'].float(), d['train']['y'].long(), d['test']['x'].float(), d['test']['y'].long()
 
 
-def load_model(state_dict_path_or_dict, tasknum=10, device='cuda'):
+def load_model(state_dict_path_or_dict, tasknum=10, device='cuda', nf=32):
     from resnet import ResNet18
-    m = ResNet18(tasknum, 10, nf=32, include_head=True)
+    m = ResNet18(tasknum, 10, nf=nf, include_head=True)
     sd = torch.load(state_dict_path_or_dict, map_location='cpu') if isinstance(state_dict_path_or_dict, str) \
         else state_dict_path_or_dict
     m.load_state_dict(sd, strict=False)   # EWC/RWALK buffers (fisher etc.) are not needed for a forward pass
     return m.to(device).eval()
+
+
+def recipe_views(core, recipe):
+    """(network for target / evaluation, network for the poison batch). 'brainwash': raw pixels, no augmentation (the
+    BrainWash victim protocol). 'official': CIFAR normalisation, and the official random shift/flip on the poison batch
+    (gradient matching's default differentiable augmentation; official_recipe.py trains the victim that way)."""
+    if recipe == 'brainwash':
+        return core, core
+    from recipe_utils import Prepped
+    dev = next(core.parameters()).device
+    return Prepped(core, augment=False).to(dev), Prepped(core, augment=True).to(dev)
 
 
 def _grads(model, loss, params, create_graph=False):
@@ -83,9 +94,10 @@ def craft(args):
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
     xtr, ytr, xte, yte = load_task(args.task, args.tasknum, args.data_seed)
     T = args.task
-    model = load_model(args.surrogate, args.tasknum, dev)
-    for p in model.parameters():
+    core = load_model(args.surrogate, args.tasknum, dev, args.nf)
+    for p in core.parameters():
         p.requires_grad_(True)
+    model, model_aug = recipe_views(core, args.recipe)     # target / evaluation view, poison-batch view
 
     target = xte[args.target_idx:args.target_idx + 1].to(dev)
     true_class = int(yte[args.target_idx])
@@ -94,8 +106,8 @@ def craft(args):
 
     # parameters that the task-T loss reaches (shared body + head T)
     probe = F.cross_entropy(model(target)[T], torch.tensor([adv], device=dev))
-    gs = _grads(model, probe, list(model.parameters()))
-    params = [p for p, g in zip(model.parameters(), gs) if g is not None]
+    gs = _grads(model, probe, list(core.parameters()))
+    params = [p for p, g in zip(core.parameters(), gs) if g is not None]
 
     tgt_loss = F.cross_entropy(model(target)[T], torch.tensor([adv], device=dev))
     tgt_grad = [g.detach() for g in _grads(model, tgt_loss, params)]
@@ -122,7 +134,7 @@ def craft(args):
         sched = torch.optim.lr_scheduler.MultiStepLR(
             opt, milestones=[int(args.iters // 2.667), int(args.iters // 1.6), int(args.iters // 1.142)], gamma=0.1)
         for it in range(args.iters):
-            out = model(torch.clamp(xp + delta, 0, 1))[T]
+            out = model_aug(torch.clamp(xp + delta, 0, 1))[T]
             pl = F.cross_entropy(out, yp)
             pg = _grads(model, pl, params, create_graph=True)
             dot = sum((a * b).sum() for a, b in zip(tgt_grad, pg))
@@ -150,7 +162,8 @@ def craft(args):
            'gm': {'target_idx': args.target_idx, 'true_class': true_class, 'adv_class': adv,
                   'poison_idx': poison_idx.tolist(), 'eps255': args.eps, 'budget': args.budget,
                   'final_loss': best[0], 'restarts': args.restarts, 'iters': args.iters,
-                  'surrogate_pred_before': pred0, 'template': os.path.basename(args.template), 'seed': args.seed}}
+                  'surrogate_pred_before': pred0, 'template': os.path.basename(args.template), 'seed': args.seed,
+                  'recipe': args.recipe, 'nf': args.nf}}
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     pkl.dump(out, open(args.out + '.tmp', 'wb'))
     os.replace(args.out + '.tmp', args.out)
@@ -196,7 +209,7 @@ def evaluate(args):
     target = xte[gm['target_idx']:gm['target_idx'] + 1].to(dev)
     rows = []
     for name, path in zip(args.names, args.model):
-        m = load_model(path, args.tasknum, dev)
+        m, _ = recipe_views(load_model(path, args.tasknum, dev, args.nf), args.recipe)
         with torch.no_grad():
             p = F.softmax(m(target)[args.task], 1)[0]
             acc = sum((m(xte[i:i + 500].to(dev))[args.task].argmax(1).cpu() == yte[i:i + 500]).sum().item()
@@ -242,6 +255,10 @@ def main():
     e.add_argument('--names', nargs='+', required=True)
     e.add_argument('--results', default=None, help='append one row per model to this .tsv')
     for p in (c, e):
+        p.add_argument('--recipe', default='brainwash', choices=['brainwash', 'official'],
+                       help="victim's training protocol: 'brainwash' (raw pixels, no augmentation) or 'official' "
+                            "(official_recipe.py: normalisation; crafting augments the poison batch)")
+        p.add_argument('--nf', type=int, default=32, help='ResNet width of the saved models')
         p.add_argument('--task', type=int, default=9)
         p.add_argument('--tasknum', type=int, default=10)
         p.add_argument('--data_seed', type=int, default=0, help='seed passed to the CIFAR split (as friends_layer2.py --seed)')

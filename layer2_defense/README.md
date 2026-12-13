@@ -12,7 +12,9 @@ Layer-2 lives in this folder.
 | `validate_friends.py` | checks V1, V2, V4, V5, V6, V7 |
 | `colab_helpers.py` | the run loop and result tables shared by the notebooks |
 | `friends_p1.py`, `friends_layer2_p1.py` | **P1 (experimental, not the paper's method):** eta keeps head T's prediction but disturbs the shared features (`--p1_beta`). Separate copies, so the FRIENDS code above is unchanged; archive them if P1 is dropped |
-| `positive_control/gm_poison.py` | positive control: Witches' Brew gradient matching (Geiping et al. 2021) on the last task, crafted as a BrainWash-style noise file; `craft`, `evaluate`, and `make-scratch-template` (random init, no EWC: the paper's from-scratch setting with our code) |
+| `positive_control/gm_poison.py` | positive control: Witches' Brew gradient matching (Geiping et al. 2021) on the last task, crafted as a BrainWash-style noise file; `craft`, `evaluate`, and `make-scratch-template` (random init, no EWC: the paper's from-scratch setting with our code); `--recipe official` crafts / evaluates against a victim trained with the official FRIENDS recipe |
+| `positive_control/official_recipe.py` | official-recipe control: trains task 9 from scratch exactly as the official FRIENDS `main.py` does (SGD 0.1 Nesterov, wd 5e-4, batch 128, 40 epochs, multi-step lr, normalisation + shift/flip augmentation; friendly noise from epoch 5, Bernoulli 8/255 unclipped), reusing `friends.py`, the poison files and our data loader |
+| `positive_control/recipe_utils.py` | normalisation, `RandomTransform` augmentation (ported from friendly-noise, MIT) and the network wrapper used by the official-recipe control |
 | `notebooks/` | the Colab notebooks (below) |
 
 ## Notebooks
@@ -28,7 +30,7 @@ commit when re-run, so a change pushed here is picked up by re-running the "Code
 | `3_option_b_warmup2.ipynb` | option (b): the paper's Algorithm 2 (warm-up 2, eta preserves head T); eta-optimizer settings; BatchNorm control |
 | `4_option_c_warmup0.ipynb` | option (c): eta from the checkpoint (warm-up 0) |
 | `5_option_p1.ipynb` | P1: beta sweep at warm-up 2 and 0, clean cost, and a check that head T's prediction was kept |
-| `6_positive_control_gm.ipynb` | positive control: does FRIENDS (paper defaults) stop gradient-matching poisoning in this pipeline? Success rate of the targeted attack without defense vs with FRIENDS, in the CL setting and from scratch (the paper's setting) |
+| `6_positive_control_gm.ipynb` | positive control: does FRIENDS (paper defaults) stop gradient-matching poisoning in this pipeline? Success rate of the targeted attack without defense vs with FRIENDS, in the CL setting, from scratch with the BrainWash protocol, and from scratch with the official FRIENDS training recipe |
 
 Results: one Drive folder per attack strength, `layer2_runs/layer2_defense_eps<EPS>`, shared by notebooks 2-4
 (`A_clean` / `B_poison` run once; an arm with a finished log is skipped, so a disconnected Colab is simply re-run).
