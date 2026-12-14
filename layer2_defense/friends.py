@@ -200,7 +200,12 @@ class RandomNoise:
         if self._gen is None:
             self._gen = torch.Generator(device=images.device)
             self._gen.manual_seed(self.seed)
-        noise = sample_random_noise(images.shape, self.mu, self.kind, self._gen, images.device, images.dtype)
+            self._gen_device = images.device
+        # the generator stays on the device of its first call (the GPU training batches); images on another device
+        # (AFEC's Fisher estimate gets the whole CPU-side task tensor) get noise drawn there and moved over
+        noise = sample_random_noise(images.shape, self.mu, self.kind, self._gen, self._gen_device, images.dtype)
+        if noise.device != images.device:
+            noise = noise.to(images.device)
         out = images + noise
         if self.clamp01:
             out = torch.clamp(out, 0, 1)
