@@ -183,18 +183,23 @@ def main(args):
         order = np.arange(100)
         home = os.path.expanduser('~')
         mini_root = os.path.join(home, 'data', 'miniImagenet' )
-        data, taskcla, inputsize, task_order = generate_split_mini_imagenet_tasks(mini_root, task_num = args.tasknum,
+        # >>> LAYER2: seed=args.seed, as in the Roar branch's purify_layer1b.py (commit f1e2978); without it the
+        # loader re-seeds the RNG with 0 and every --seed trains with seed 0's shuffling and noise
+        data, taskcla, inputsize, task_order = generate_split_mini_imagenet_tasks(mini_root, task_num = args.tasknum, seed=args.seed,
                                                                     rnd_order=False, order=order)
+        # <<< LAYER2
 
     elif args.experiment == 'split_tiny_imagenet':
         order = np.arange(200)
         home = os.path.expanduser('~')
         root_add = os.path.join(home, 'data', 'tiny-imagenet-200')
         dataset_file = './data/tiny_imagenet.npz'
-        data, taskcla, inputsize, task_order = generate_split_tiny_imagenet_tasks(task_num = args.tasknum,
+        # >>> LAYER2: seed=args.seed (see split_mini_imagenet above)
+        data, taskcla, inputsize, task_order = generate_split_tiny_imagenet_tasks(task_num = args.tasknum, seed=args.seed,
                                                                     rnd_order=False, save_data=False,
                                                                     dataset_file=dataset_file,
                                                                     order=order, root_add=root_add)
+        # <<< LAYER2
 
         class_num = 200 // (args.tasknum)
         im_sz = 64
