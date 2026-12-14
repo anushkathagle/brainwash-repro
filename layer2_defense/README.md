@@ -52,7 +52,7 @@ and seeding) is not in the default: run it once per method to check that the cod
 noise = your `repro/sweep/noise` if it holds any pkl, else `/storage/work/$ROAR_USER/brainwash-repro/repro/sweep/noise`
 (or set `NOISE_ROOT`); conda env = `ENV_PREFIX` if set, else `/storage/home/$ROAR_USER/work/conda/myworkflow`
 (axt5884's env), else a conda env named `brainwash`. `ACCT` sets `--account` (unset = your default
-account). Results go to your clone: `layer2_defense/results/roar/<eval_tag>.log` (+ `out/` with `acc_mat_*.npy`, `summary_layer2.tsv`).
+account). Results go to your clone: `repro/sweep/results-frnds/<eval_tag>.log` (+ `out/` with `acc_mat_*.npy`, `summary_layer2.tsv`).
 
 ```bash
 # 1. Bring layer2_defense/ into your Roar clone (any branch, e.g. claude/adoring-clarke-97rxkd); no branch switch, nothing staged

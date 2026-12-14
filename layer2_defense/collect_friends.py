@@ -6,7 +6,7 @@ with eval_tag = <ds>_<method>_<mode>[_eps<eps>][_s<seed>]__<arm>, and prints mea
 BWT, average accuracy and last-task accuracy per (dataset, method, mode, eps, arm), plus FRIENDS minus undefended
 (paired by seed). Clean-data cost = the clean rows' FRIENDS minus undefended.
 
-    python layer2_defense/collect_friends.py [--results_dir layer2_defense/results/roar] [--csv out.csv]
+    python layer2_defense/collect_friends.py [--results_dir repro/sweep/results-frnds] [--csv out.csv]
 """
 import argparse, glob, os, re
 import pandas as pd
@@ -35,7 +35,7 @@ def load(results_dir):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--results_dir', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'results', 'roar'))
+    ap.add_argument('--results_dir', default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'repro', 'sweep', 'results-frnds'))
     ap.add_argument('--csv', default=None, help='also write the per-run rows to this csv')
     a = ap.parse_args()
     df = load(a.results_dir)

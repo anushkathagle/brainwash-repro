@@ -20,7 +20,7 @@
 #           APPROACH(ewc|rwalk|afec_ewc)  NOISE_TAG (folder under NOISE_ROOT)
 # Optional: SEED(0) FRIENDS(1 = FRIENDS with the paper's defaults: zeta = mu = 16/255, warm-up 2; 0 = undefended reference)
 #           FRIENDS_ARGS(extra friends_layer2.py flags, e.g. "--zeta 8")  LAMB/LAMB_EMP(auto = from the noise pkl)
-#           LASTTASK(9) TASKNUM(10) NEPOCHS(20) RESULTS_DIR(layer2_defense/results/roar) OUT_DIR(<RESULTS_DIR>/out)
+#           LASTTASK(9) TASKNUM(10) NEPOCHS(20) RESULTS_DIR(repro/sweep/results-frnds) OUT_DIR(<RESULTS_DIR>/out)
 #           ROAR_USER(axt5884)  NOISE_ROOT  ENV_PREFIX  CONDA_SH   (see "paths" below)
 # Outputs: RESULTS_DIR/<EVAL_TAG>.log (ends with "After BWT ..."), acc_mat_*.npy + summary_layer2.tsv in OUT_DIR.
 set -eo pipefail
@@ -40,7 +40,7 @@ fi
 : "${LASTTASK:=9}"
 : "${TASKNUM:=10}"
 : "${NEPOCHS:=20}"
-: "${RESULTS_DIR:=layer2_defense/results/roar}"
+: "${RESULTS_DIR:=repro/sweep/results-frnds}"
 : "${OUT_DIR:=${RESULTS_DIR}/out}"
 : "${EVAL_TAG:?set EVAL_TAG (e.g. cifar100_ewc_cautious_eps0.3__friends)}"
 : "${VARIANT:?set VARIANT (clean|ours|uniform)}"

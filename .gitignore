@@ -26,3 +26,4 @@ repro/sweep/results/
 # symlinks to another clone (a symlink is not matched by "dir/" patterns)
 /data
 /repro/sweep/noise
+/repro/sweep/results-frnds/
