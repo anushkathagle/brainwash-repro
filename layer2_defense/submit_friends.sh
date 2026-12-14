@@ -21,7 +21,7 @@
 #   NOISE_ROOT           noise folders; default repro/sweep/noise if it holds any, else /storage/work/$ROAR_USER/brainwash-repro/repro/sweep/noise
 #   ACCT                 SLURM account (--account); unset = your default account
 #   PART(standard) GRES(gpu:a100:1) TIME(per dataset: cifar100 03:00:00, mini 08:00:00, tiny 08:00:00)
-#   METHODS("ewc afec_ewc rwalk")  EPSILONS("0.1 0.3")  MODES("cautious clean")  SEEDS("0 1 2 3 4")  ARMS("friends undef")
+#   METHODS("ewc afec_ewc rwalk")  EPSILONS("0.1 0.3")  MODES("cautious clean")  SEEDS("0 1 2 3 4")  ARMS("friends"; add undef for references)
 #   FRIENDS_ARGS         extra friends_layer2.py flags for the friends arm (changes nothing in the tag: use a new RESULTS_DIR)
 #   RESULTS_DIR(layer2_defense/results/roar)  DRY_RUN(0|1)  TINY_PREFIX(tiny20)
 #   Anything else you export (ENV_PREFIX, NEPOCHS, ...) reaches the job unchanged.
@@ -45,7 +45,7 @@ fi
 : "${EPSILONS:=0.1 0.3}"
 : "${MODES:=cautious clean}"
 : "${SEEDS:=0 1 2 3 4}"
-: "${ARMS:=friends undef}"
+: "${ARMS:=friends}"
 : "${FRIENDS_ARGS:=}"
 : "${RESULTS_DIR:=layer2_defense/results/roar}"
 : "${DRY_RUN:=0}"

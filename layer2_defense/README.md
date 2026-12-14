@@ -44,7 +44,8 @@ Results: one Drive folder per attack strength, `layer2_runs/layer2_defense_eps<E
 Same pattern as the PureVQ runs (`repro/defense/submit_purevqgan.sh` -> `repro/defense/stage4_layer1b.sbatch`): one SLURM
 job per run, from the repo root, reading the existing BrainWash noise folders (`<ds>_<method>_<mode>_eps<eps>[_s<N>]`).
 Grid by default: `cifar100 mini tiny` x `ewc afec_ewc rwalk` x cautious eps 0.1 / 0.3 + clean x seeds 0-4 x
-arms `friends` (zeta = mu = 16/255, warm-up 2) and `undef` (no defense, same code and seeding) = 270 jobs.
+arm `friends` (zeta = mu = 16/255, warm-up 2) = 135 jobs. The undefended reference (`ARMS=undef`: no defense, same code
+and seeding) is not in the default: run it once per method to check that the code reproduces the baseline.
 
 **Defaults point at `axt5884`; any other user overrides them with environment variables.**
 `ROAR_USER` (default `axt5884`) is whose noise folders and conda env are used when your own clone has none:
@@ -63,7 +64,8 @@ git rev-parse --short FETCH_HEAD > layer2_defense/CODE_VERSION   # printed in ev
 
 # 2. Look at the grid, then one smoke run per arm (CIFAR-100 / EWC, seed 0)
 DRY_RUN=1 layer2_defense/submit_friends.sh all            # expect [submit] lines; [MISSING noise] only where there is none
-SEEDS=0 layer2_defense/submit_friends.sh cifar100 ewc     # 6 jobs; check logs/ and layer2_defense/results/roar/*.log
+ARMS=friends SEEDS=0 MODES=cautious EPSILONS="0.1 0.3" layer2_defense/submit_friends.sh cifar100 ewc   # 2 jobs
+ARMS=undef   SEEDS=0 MODES=cautious EPSILONS=0.3 layer2_defense/submit_friends.sh cifar100 ewc         # baseline check
 
 # 3. The grid (finished and queued runs are skipped, so re-running after failures is safe)
 layer2_defense/submit_friends.sh all                      # or per dataset: ... cifar100 | mini | tiny [method]

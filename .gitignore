@@ -22,3 +22,7 @@ repro/sweep/results/
 *.pth
 
 # keep the curated, small text outputs (results write-ups are .md, configs are .tsv — not ignored)
+
+# symlinks to another clone (a symlink is not matched by "dir/" patterns)
+/data
+/repro/sweep/noise
