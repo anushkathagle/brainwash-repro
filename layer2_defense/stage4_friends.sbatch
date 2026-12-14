@@ -52,11 +52,13 @@ fi
 # ---- conda (same robust activation as stage4_layer1b.sbatch) ----
 : "${CONDA_SH:=/swst/apps/anaconda3/2021.05_gcc-8.5.0/etc/profile.d/conda.sh}"   # Roar Collab base anaconda
 if [ -f "${CONDA_SH}" ]; then source "${CONDA_SH}"; else module load anaconda3 2>/dev/null || module load anaconda 2>/dev/null || true; eval "$(conda shell.bash hook)"; fi
-# your own 'brainwash' env if conda knows one, else ROAR_USER's; override with ENV_PREFIX=/path/to/envs/brainwash
+# env: ENV_PREFIX if set; else ROAR_USER's env /storage/home/<ROAR_USER>/work/conda/myworkflow (axt5884's); else a
+# conda env named 'brainwash' (the PureVQ setup). Another user: ENV_PREFIX=/path/to/their/env
+if [[ -z "${ENV_PREFIX:-}" && -d "/storage/home/${ROAR_USER}/work/conda/myworkflow" ]]; then ENV_PREFIX="/storage/home/${ROAR_USER}/work/conda/myworkflow"; fi
 : "${ENV_PREFIX:=$(conda env list 2>/dev/null | awk '/\/brainwash$/{print $NF; exit}')}"
-if [[ -z "${ENV_PREFIX}" && -d "/storage/work/${ROAR_USER}/conda_envs/brainwash" ]]; then ENV_PREFIX="/storage/work/${ROAR_USER}/conda_envs/brainwash"; fi
 conda activate "${ENV_PREFIX:-brainwash}"
 python -c "import torch" >/dev/null 2>&1 || { echo "FATAL: torch unavailable after conda activate '${ENV_PREFIX:-brainwash}' (set ENV_PREFIX=/path/to/envs/brainwash)"; exit 99; }
+echo "[stage4-friends] conda env: ${ENV_PREFIX:-brainwash} ($(python -c 'import sys, torch; print("python", sys.version.split()[0], "torch", torch.__version__)'))"
 export PYTHONUNBUFFERED=1
 mkdir -p logs "${RESULTS_DIR}" "${OUT_DIR}"
 

@@ -50,8 +50,8 @@ and seeding) is not in the default: run it once per method to check that the cod
 **Defaults point at `axt5884`; any other user overrides them with environment variables.**
 `ROAR_USER` (default `axt5884`) is whose noise folders and conda env are used when your own clone has none:
 noise = your `repro/sweep/noise` if it holds any pkl, else `/storage/work/$ROAR_USER/brainwash-repro/repro/sweep/noise`
-(or set `NOISE_ROOT`); conda env = yours if `conda env list` shows a `brainwash` env, else
-`/storage/work/$ROAR_USER/conda_envs/brainwash` (or set `ENV_PREFIX`). `ACCT` sets `--account` (unset = your default
+(or set `NOISE_ROOT`); conda env = `ENV_PREFIX` if set, else `/storage/home/$ROAR_USER/work/conda/myworkflow`
+(axt5884's env), else a conda env named `brainwash`. `ACCT` sets `--account` (unset = your default
 account). Results go to your clone: `layer2_defense/results/roar/<eval_tag>.log` (+ `out/` with `acc_mat_*.npy`, `summary_layer2.tsv`).
 
 ```bash
