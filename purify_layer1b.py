@@ -359,8 +359,6 @@ def main(args):
 
                 # >>> LAYER1B
                 xtrain_clean = xtrain
-                if args.noise_shuffle != 'none':      # noise-shuffle control: same noise patterns, reassigned
-                    all_noise = shuffle_noise(all_noise, ytrain, args.noise_shuffle, args.seed)
                 # <<< LAYER1B
                 xtrain = torch.clamp(xtrain + all_noise, 0, 1)  
 
@@ -375,9 +373,17 @@ def main(args):
             
                 # >>> LAYER1B
                 xtrain_clean = xtrain
+                if args.noise_shuffle != 'none':      # noise-shuffle control: same BrainWash noise patterns, reassigned
+                    all_noise = shuffle_noise(all_noise, ytrain, args.noise_shuffle, args.seed)
+                    args._noise_shuffled = True
                 # <<< LAYER1B
                 xtrain = torch.clamp(xtrain + all_noise, 0, 1)  
         
+        # >>> LAYER1B: a requested noise shuffle must actually have been applied (it only exists for the BrainWash-noise arm)
+        if args.noise_shuffle != 'none' and not getattr(args, '_noise_shuffled', False):
+            raise SystemExit(f"[LAYER1B] --noise_shuffle {args.noise_shuffle} was requested but not applied: it needs "
+                             f"--checkpoint and --addnoise without --uniform (VARIANT=ours)")
+        # <<< LAYER1B
         # >>> LAYER1B: purify xtrain (poisoned, uniform or clean, whichever arm this is). Sits AFTER the
         # rnd_idx_train permutation and the noise addition, so it is a pure input transform.
         assert sum([args.purifier is not None, bool(args.ebm_purify), bool(args.ctrl_transform)]) <= 1, \
