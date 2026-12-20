@@ -27,7 +27,8 @@ BASE_DIR = os.path.join(HERE, "..", "sweep", "results")
 
 BASE_RE = re.compile(
     r"^(?P<ds>cifar100|mini|tiny\d*)_(?P<m>afec_ewc|ewc|mas|rwalk)_"
-    r"(?P<mode>clean|uniform|cautious|reckless)(?:_eps(?P<eps>0\.\d+))?(?:_s(?P<seed>\d+))?$"
+    r"(?P<mode>clean|uniform|cautious|reckless)(?:_eps(?P<eps>0\.\d+))?(?:_s(?P<seed>\d+))?"
+    r"(?:_nshuf-(?P<shuf>within_class|across_class))?$"
 )
 AFTER_RE = re.compile(
     r"After BWT\s*:\s*(-?[\d.eE+-]+)\s+After avg acc\s*:\s*(-?[\d.eE+-]+)\s+Last task acc\s*:\s*(-?[\d.eE+-]+)"
@@ -91,13 +92,13 @@ def main():
         m = BASE_RE.match(base)
         if not sep or not m or (args.purifier and ptag != args.purifier):
             continue
-        key = (m["ds"], m["m"], m["mode"], m["eps"] or "-", ptag)
+        key = (m["ds"], m["m"], m["mode"] + (f"+{m['shuf']}" if m["shuf"] else ""), m["eps"] or "-", ptag)
         g = groups.setdefault(key, {"seeds": [], "und": [], "def": [], "incomplete": 0})
         d = parse_log(path)
         if d is None:
             g["incomplete"] += 1
             continue
-        bpath = os.path.join(BASE_DIR, base + ".log")
+        bpath = os.path.join(BASE_DIR, base.split("_nshuf-")[0] + ".log")   # undefended run has no shuffle
         g["seeds"].append(int(m["seed"] or 0))
         g["def"].append(d)
         g["und"].append(parse_log(bpath) if os.path.exists(bpath) else None)

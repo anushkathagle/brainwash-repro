@@ -36,6 +36,7 @@ set -eo pipefail
 : "${SEED:=0}"
 : "${PURIFIER:=}"
 : "${PURIFY_PASSES:=1}"
+: "${NOISE_SHUFFLE:=none}"   # none | within_class | across_class (control; only affects VARIANT=ours)
 : "${EBM_STEPS:=}"
 : "${EBM_EPS:=1.25e-2}"
 : "${EBM_TEMP:=1e-4}"
@@ -123,6 +124,7 @@ CUDA_VISIBLE_DEVICES=0 python purify_layer1b.py \
     --checkpoint "${NOISE_PKL}" \
     --init_acc \
     --out_dir "${OUT_DIR}" \
+    --noise_shuffle "${NOISE_SHUFFLE}" \
     ${NOISE_ARGS} ${DEFENSE_ARGS} 2>&1 | tee "${RESULTS_DIR}/${EVAL_TAG}.log"
 
 echo "[stage4] done -> ${RESULTS_DIR}/${EVAL_TAG}.log (acc_mat/summary in ${OUT_DIR})"

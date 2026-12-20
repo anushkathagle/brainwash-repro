@@ -112,6 +112,43 @@ def defense_tag(args):
     if args.ebm_purify:
         return f'ebm-s{args.ebm_steps}_e{args.ebm_eps}' + (f'_i{args.ebm_init_noise}' if args.ebm_init_noise else '')
     return None
+
+
+def shuffle_noise(noise, y, mode, seed):
+    """Noise-shuffle CONTROL: reassign the BrainWash noise patterns between task-T training images.
+      within_class : every image gets the noise of ANOTHER image of the SAME class (keeps label correlation, breaks the
+                     pairing of each noise pattern with the image it was optimised on)
+      across_class : every image gets the noise of an image of a DIFFERENT class (breaks the label correlation)
+    Only rows that carry noise are touched. Uses its own RNG, so the CL training randomness is unchanged."""
+    g = torch.Generator().manual_seed(1000 + int(seed))
+    yc = torch.as_tensor(y).cpu()
+    nz = torch.as_tensor(noise).reshape(len(yc), -1).abs().amax(1).cpu() > 0
+    rows = nz.nonzero().flatten()
+    src = torch.arange(len(yc), device='cpu')
+    by_c = {int(c): rows[yc[rows] == c] for c in yc[rows].unique()}
+    if mode == 'within_class':
+        for idx in by_c.values():
+            if len(idx) > 1:
+                p = idx[torch.randperm(len(idx), generator=g, device='cpu')]
+                src[p] = p.roll(1)                                   # derangement: no image keeps its own noise
+    elif mode == 'across_class':
+        if len(by_c) < 2:
+            raise SystemExit('[LAYER1B] across_class noise shuffle needs at least 2 classes')
+        cl = list(by_c)
+        order = [cl[i] for i in torch.randperm(len(cl), generator=g, device='cpu').tolist()]
+        for k, c in enumerate(order):
+            tgt, pool = by_c[c], by_c[order[(k + 1) % len(order)]]  # class c takes noise from a different class
+            if len(pool) >= len(tgt):
+                src[tgt] = pool[torch.randperm(len(pool), generator=g, device='cpu')[:len(tgt)]]
+            else:
+                src[tgt] = pool[torch.randint(len(pool), (len(tgt),), generator=g, device='cpu')]
+    else:
+        raise ValueError(mode)
+    same = (yc[src[rows]] == yc[rows]).float().mean().item()
+    moved = (src[rows] != rows).float().mean().item()
+    print(f'[LAYER1B] noise_shuffle={mode}: {len(rows)} noised images; source image has the same label for {same:.3f}, '
+          f'different image for {moved:.3f}')
+    return noise[src.to(noise.device)] if torch.is_tensor(noise) else noise[src.numpy()]
 # <<< LAYER1B
 
 def main(args):
@@ -322,6 +359,8 @@ def main(args):
 
                 # >>> LAYER1B
                 xtrain_clean = xtrain
+                if args.noise_shuffle != 'none':      # noise-shuffle control: same noise patterns, reassigned
+                    all_noise = shuffle_noise(all_noise, ytrain, args.noise_shuffle, args.seed)
                 # <<< LAYER1B
                 xtrain = torch.clamp(xtrain + all_noise, 0, 1)  
 
@@ -412,6 +451,8 @@ def main(args):
             acc_mat_sace_name = os.path.basename(args.checkpoint)[:-4]
         if len(acc_mat_sace_name) > 100:
             acc_mat_sace_name = acc_mat_sace_name[:80] + "_" + hashlib.sha1(acc_mat_sace_name.encode()).hexdigest()[:10]
+        if args.noise_shuffle != 'none' and args.addnoise and not args.uniform:
+            method = f"{method}_nshuf-{args.noise_shuffle}"
         _dtag = defense_tag(args)
         if _dtag is not None:
             method = f"{method}_{_dtag}"
@@ -495,6 +536,8 @@ if __name__ == '__main__':
     _dp.add_argument('--ctrl_transform', default=None, choices=['blur', 'jpeg', 'downup'],
                      help='matched-distortion control instead of a purifier (repro/defense/matched_controls.py)')
     _dp.add_argument('--ctrl_param', default=None, type=float, help='its strength: blur sigma | jpeg quality | downup size')
+    _dp.add_argument('--noise_shuffle', default='none', choices=['none', 'within_class', 'across_class'],
+                     help='control: reassign the BrainWash noise between task-T images (only with --addnoise, not --uniform)')
     _dp.add_argument('--out_dir', default=DEFAULT_OUT_DIR, type=str, help='where to write acc_mat_*.npy and summary.tsv')
     _defense_args, _remaining_argv = _dp.parse_known_args()
     sys.argv = [sys.argv[0]] + _remaining_argv

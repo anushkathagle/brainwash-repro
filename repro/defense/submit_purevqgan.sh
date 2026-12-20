@@ -28,6 +28,8 @@
 #      EPSILONS("0.1 0.3") MODES("clean uniform cautious reckless") SEEDS("0") PURIFY_PASSES(1) DRY_RUN(0|1)
 #      tiny only: PREFIX(tiny20) METHODS(all found in the noise folders) TINY_EXPERIMENT(split_tiny_imagenet)
 #                 TINY_LASTTASK(19) TINY_TASKNUM(20)
+#      NOISE_SHUFFLE(none|within_class|across_class): noise-shuffle CONTROL for the cautious/reckless arms; their tags get
+#      _nshuf-<mode>. clean/uniform are unaffected by it and are skipped while it is set (run them without it).
 #      Anything else you export (ENV_PREFIX, NEPOCHS, ...) is passed through to the job unchanged.
 # The purifier tag is the name of the directory holding purifier.pt (the variant); passes!=1 adds _p<N>.
 # A purifier whose training resolution does not match the dataset (32 cifar100, 84 mini, 64 tiny) is skipped.
@@ -46,6 +48,8 @@ cd "$(dirname "$0")/../.."          # -> repo root
 : "${SEEDS:=0}"
 : "${PURIFY_PASSES:=1}"
 : "${DRY_RUN:=0}"
+: "${NOISE_SHUFFLE:=none}"
+NSFX=""; [[ "${NOISE_SHUFFLE}" != "none" ]] && NSFX="_nshuf-${NOISE_SHUFFLE}"
 : "${PREFIX:=tiny20}"
 : "${METHODS:=}"
 : "${TINY_EXPERIMENT:=split_tiny_imagenet}"
@@ -92,7 +96,7 @@ eval_one() {  # base_tag variant noise_tag seed purifier ptag   (reads: experime
     echo "  [MISSING noise] ${ntag} (no fallback available either) -> skip ${et}"; n_skip=$((n_skip+1)); return 0
   fi
   submit --account="${ACCT}" --partition="${PART}" --gres="${GRES}" ${TIME:+--time="${TIME}"} --job-name="pvq_${et:0:60}" \
-    --export=ALL,EVAL_TAG="${et}",VARIANT="${variant}",EXPERIMENT="${experiment}",APPROACH="${method}",LAMB="${lamb}",LAMB_EMP="${lamb_emp}",LASTTASK="${lasttask}",TASKNUM="${tasknum}",NOISE_TAG="${ntag}",SEED="${seed}",PURIFIER="${pur}",PURIFY_PASSES="${PURIFY_PASSES}",RESULTS_DIR="${RES}" \
+    --export=ALL,EVAL_TAG="${et}",VARIANT="${variant}",EXPERIMENT="${experiment}",APPROACH="${method}",LAMB="${lamb}",LAMB_EMP="${lamb_emp}",LASTTASK="${lasttask}",TASKNUM="${tasknum}",NOISE_TAG="${ntag}",SEED="${seed}",PURIFIER="${pur}",PURIFY_PASSES="${PURIFY_PASSES}",NOISE_SHUFFLE="${NOISE_SHUFFLE}",RESULTS_DIR="${RES}" \
     repro/defense/stage4_layer1b.sbatch
   echo "  [submit] ${et}  (variant=${variant}, noise=${ntag})"
   n_sub=$((n_sub+1))
@@ -112,8 +116,9 @@ run_group() {  # dshort  (reads globals: experiment method lamb lamb_emp lasttas
     for eps in ${EPSILONS}; do
       for mode in ${MODES}; do
         case "${mode}" in
-          cautious|reckless) eval_one "${dshort}_${method}_${mode}_eps${eps}${sfx}" ours "${dshort}_${method}_${mode}_eps${eps}${sfx}" "${seed}" "${pur}" "${ptag}" ;;
-          uniform)  # only the noise file's checkpoint and delta (= eps) matter: prefer reckless, else the cautious file of the SAME eps
+          cautious|reckless) eval_one "${dshort}_${method}_${mode}_eps${eps}${sfx}${NSFX}" ours "${dshort}_${method}_${mode}_eps${eps}${sfx}" "${seed}" "${pur}" "${ptag}" ;;
+          uniform)  if [[ -n "${NSFX}" ]]; then echo "  [skip] uniform: unaffected by NOISE_SHUFFLE"; continue; fi
+                    # only the noise file's checkpoint and delta (= eps) matter: prefer reckless, else the cautious file of the SAME eps
                     utag=$(pick_noise "${dshort}_${method}_reckless_eps${eps}${sfx}" "${dshort}_${method}_cautious_eps${eps}${sfx}") || utag="${dshort}_${method}_reckless_eps${eps}${sfx}"
                     eval_one "${dshort}_${method}_uniform_eps${eps}${sfx}" uniform "${utag}" "${seed}" "${pur}" "${ptag}" ;;
         esac
@@ -123,7 +128,8 @@ run_group() {  # dshort  (reads globals: experiment method lamb lamb_emp lasttas
     # clean (no attack) + purifier = the utility cost of purification. The noise pkl is only used for its victim checkpoint
     # (nothing is added to the images), so ANY noise file of this dataset/method/seed works. Preference: reckless (last eps,
     # then the other eps), then cautious (same order).
-    if [[ " ${MODES} " == *" clean "* ]]; then
+    if [[ -n "${NSFX}" && " ${MODES} " == *" clean "* ]]; then echo "  [skip] clean: unaffected by NOISE_SHUFFLE"; fi
+    if [[ -z "${NSFX}" && " ${MODES} " == *" clean "* ]]; then
       local clean_cands=()
       for kind in reckless cautious; do
         clean_cands+=("${dshort}_${method}_${kind}_eps${last_eps}${sfx}")
