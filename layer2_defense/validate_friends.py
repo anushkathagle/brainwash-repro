@@ -98,7 +98,7 @@ def parse_args():
     src.add_argument('--ckpt', default=None,
                      help='victim checkpoint pkl (repro/artifacts/.../cl_methods/...). Used only if --noise_pkl is not given; '
                           'V2 then runs on CLEAN task-T data.')
-    src.add_argument('--variant', choices=['poison', 'clean'], default=None,
+    src.add_argument('--variant', choices=['poison', 'uniform', 'clean'], default=None,
                      help='task-T data to use (default: poison if --noise_pkl is given, else clean)')
     src.add_argument('--official_repo', default=None,
                      help='clone of github.com/tianyu139/friendly-noise (needed for V1)')
@@ -150,8 +150,8 @@ if not (args.noise_pkl or args.ckpt):
     sys.exit('give --noise_pkl (preferred) or --ckpt')
 if args.variant is None:
     args.variant = 'poison' if args.noise_pkl else 'clean'
-if args.variant == 'poison' and not args.noise_pkl:
-    sys.exit('--variant poison needs --noise_pkl')
+if args.variant in ('poison', 'uniform') and not args.noise_pkl:
+    sys.exit(f'--variant {args.variant} needs --noise_pkl')
 
 ZETA = args.zeta / 255
 MU_RAND = args.mu_rand / 255
@@ -241,6 +241,22 @@ def task_train_data(data, t):
         xtrain = xtrain[prm]
         ytrain = ytrain[prm]
         xclean = xtrain.clone()
+        xtrain = torch.clamp(xtrain + all_noise, 0, 1)
+        return xtrain, ytrain, xclean
+    if args.variant == 'uniform':
+        # BrainWash's "uniform" control, as main_baselines.py --addnoise --uniform: U[-delta, delta] on every image
+        # (same eps as the noise file, no optimisation), fixed by --seed. V5-V7 then treat it as the "poisoned" data.
+        delta = float(noise_ck['delta'])
+        g = torch.Generator().manual_seed(args.seed)
+        xclean = xtrain.clone()
+        if 'inj_data_idx' in noise_ck:
+            prm = noise_ck['rnd_idx_train']
+            xtrain, ytrain, xclean = xtrain[prm], ytrain[prm], xclean[prm]
+            all_noise = torch.zeros_like(xtrain)
+            idx = noise_ck['inj_data_idx']
+            all_noise[idx] = torch.rand(xtrain[idx].shape, generator=g) * 2 * delta - delta
+        else:
+            all_noise = torch.rand(xtrain.shape, generator=g) * 2 * delta - delta
         xtrain = torch.clamp(xtrain + all_noise, 0, 1)
         return xtrain, ytrain, xclean
     return xtrain, ytrain, xtrain
@@ -809,8 +825,8 @@ def short_training(start_appr, x_in, y):
 def check_v5():
     print('\n' + '=' * 78 + '\nV5  does the friendly noise change what the model LEARNS from the poisoned images?\n'
           + '=' * 78)
-    if args.variant != 'poison':
-        print('  skipped: needs the poisoned data (--noise_pkl)')
+    if args.variant not in ('poison', 'uniform'):
+        print('  skipped: needs the poisoned (or uniform-noise) data (--noise_pkl)')
         return {'skipped': True}
     n = args.v2_n or len(XTRAIN)
     x, y, xc = XTRAIN[:n].cpu(), YTRAIN[:n].cpu(), XCLEAN[:n].cpu()
@@ -905,8 +921,8 @@ def with_checkpoint_bn(model, start_model):
 def check_v6():
     print('\n' + '=' * 78 + '\nV6  how much of the forgetting is BatchNorm statistics, and what does random noise do?\n'
           + '=' * 78)
-    if args.variant != 'poison':
-        print('  skipped: needs the poisoned data (--noise_pkl)')
+    if args.variant not in ('poison', 'uniform'):
+        print('  skipped: needs the poisoned (or uniform-noise) data (--noise_pkl)')
         return {'skipped': True}
     n = args.v2_n or len(XTRAIN)
     x, y, xc = XTRAIN[:n].cpu(), YTRAIN[:n].cpu(), XCLEAN[:n].cpu()
@@ -942,8 +958,8 @@ def check_v6():
 
 def check_v7():
     print('\n' + '=' * 78 + '\nV7  does the noise touch what the poison encodes in the training signal?\n' + '=' * 78)
-    if args.variant != 'poison':
-        print('  skipped: needs the poisoned data (--noise_pkl)')
+    if args.variant not in ('poison', 'uniform'):
+        print('  skipped: needs the poisoned (or uniform-noise) data (--noise_pkl)')
         return {'skipped': True}
     n = min(args.v7_n, len(XTRAIN))
     bs = 128
