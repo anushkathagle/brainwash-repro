@@ -24,6 +24,7 @@
 #   METHODS("ewc afec_ewc rwalk")  EPSILONS("0.1 0.3")  MODES("cautious clean")  SEEDS("0 1 2 3 4")  ARMS("friends"; add undef for references)
 #   FRIENDS_ARGS         extra friends_layer2.py flags for the friends arm (changes nothing in the tag: use a new RESULTS_DIR)
 #   RESULTS_DIR(repro/sweep/results-frnds)  DRY_RUN(0|1)  TINY_PREFIX(tiny20)
+#   RUN_TAG              label appended to run names (__friends-<RUN_TAG>); use it with FRIENDS_ARGS so variants do not collide
 #   Anything else you export (ENV_PREFIX, NEPOCHS, ...) reaches the job unchanged.
 # Seed naming as in repro/sweep: seed 0 = un-suffixed noise/eval tags, seed N>=1 = _s<N>.
 # The clean arm uses a noise pkl only for its victim checkpoint (nothing is added to the images): cautious is preferred.
@@ -50,6 +51,7 @@ fi
 : "${RESULTS_DIR:=repro/sweep/results-frnds}"
 : "${DRY_RUN:=0}"
 : "${TINY_PREFIX:=tiny20}"
+: "${RUN_TAG:=}"             # optional label appended to every run name, e.g. RUN_TAG=optA -> ...__friends-optA
 FILTER_DS="${1:-all}"; FILTER_M="${2:-}"
 [[ -n "${FILTER_M}" ]] && METHODS="${FILTER_M}"
 [[ -f layer2_defense/stage4_friends.sbatch && -f layer2_defense/friends_layer2.py ]] || { echo "layer2_defense/ is incomplete in $(pwd)"; exit 2; }
@@ -66,7 +68,7 @@ pick_noise() {  # first tag (of the arguments) whose folder holds a pkl
 
 eval_one() {  # base variant noise_tag seed arm   (reads: ds experiment lasttask tasknum method time)
   local base="$1" variant="$2" ntag="$3" seed="$4" arm="$5"
-  local et="${base}__${arm}" friends=0
+  local et="${base}__${arm}${RUN_TAG:+-${RUN_TAG}}" friends=0
   [[ "${arm}" == "friends" ]] && friends=1
   if grep -qs "After BWT" "${RESULTS_DIR}/${et}.log"; then echo "  [skip] ${et} (done)"; n_skip=$((n_skip+1)); return 0; fi
   if grep -qxF "l2_${et:0:60}" <<<"${QUEUED}"; then echo "  [skip] ${et} (queued or running)"; n_skip=$((n_skip+1)); return 0; fi

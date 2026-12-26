@@ -12,7 +12,7 @@ import argparse, glob, os, re
 import pandas as pd
 
 TAG = re.compile(r'^(?P<ds>cifar100|mini|tiny\d*)_(?P<method>.+?)_(?P<mode>cautious|reckless|uniform|clean)'
-                 r'(?:_eps(?P<eps>[0-9.]+))?(?:_s(?P<seed>\d+))?__(?P<arm>friends|undef)$')
+                 r'(?:_eps(?P<eps>[0-9.]+))?(?:_s(?P<seed>\d+))?__(?P<arm>(?:friends|undef)(?:-[\w.]+)?)$')
 RES = re.compile(r'After BWT : (\S+) After avg acc : (\S+) Last task acc : (\S+)')
 METRICS = ['bwt', 'avg_acc', 'last_task_acc']
 
@@ -56,7 +56,7 @@ def main():
 
     # FRIENDS - undefended, paired by seed (only seeds that have both arms)
     p = df.pivot_table(index=key + ['seed'], columns='arm', values=METRICS)
-    if {'friends', 'undef'} <= set(df.arm):
+    if {'friends', 'undef'} <= set(df.arm):   # plain arms only; tagged variants (friends-<tag>) are listed in the first table
         diff = pd.concat({m: p[m]['friends'] - p[m]['undef'] for m in METRICS}, axis=1).dropna()
         if not diff.empty:
             dg = diff.groupby(level=key)
